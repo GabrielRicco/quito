@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quitô · Dinheiro no controle. Contas em dia.</title>
+<meta name="description" content="O Quitô junta seus ganhos e gastos num lugar só, mostra quanto vai sobrar no mês e te avisa antes de cada conta vencer.">
+<meta name="theme-color" content="#07080A">
+<meta property="og:title" content="Quitô · Dinheiro no controle. Contas em dia.">
+<meta property="og:description" content="Ganhos, gastos e contas a pagar num lugar só. Grátis.">
+<link rel="icon" href="app/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #07080A;
+  --bg-2: #0D0F13;
+  --card: #111318;
+  --card-2: #161920;
+  --border: rgba(255, 255, 255, .08);
+  --border-2: rgba(255, 255, 255, .14);
+  --text: #F3F4F7;
+  --muted: #9DA2B3;
+  --faint: #6B7080;
+  --lime: #C6F24E;
+  --lime-dim: rgba(198, 242, 78, .14);
+  --on-lime: #10130A;
+  --green: #5BE49B;
+  --coral: #FF7A59;
+  --amber: #F7C55A;
+  --radius: 26px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --display: 'Space Grotesk', system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg); color: var(--text);
+  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+svg { display: block; }
+::selection { background: var(--lime); color: var(--on-lime); }
+.wrap { width: min(1200px, 100% - 40px); margin: 0 auto; }
+
+/* ---------- Grão + luz de fundo ---------- */
+.grain {
+  position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.cursor-glow {
+  position: fixed; width: 520px; height: 520px; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgba(198, 242, 78, .07), transparent 65%);
+  transform: translate(-50%, -50%); left: -600px; top: -600px; transition: opacity .4s;
+}
+
+/* ---------- Botões ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  height: 52px; padding: 0 24px; border-radius: 16px; font-weight: 600; font-size: 15px;
+  transition: transform .25s var(--ease), background .25s, box-shadow .25s, border-color .25s; white-space: nowrap;
+}
+.btn svg { width: 18px; height: 18px; transition: transform .25s var(--ease); }
+.btn:hover svg { transform: translateX(3px); }
+.btn:active { transform: scale(.97); }
+.btn-lime { background: var(--lime); color: var(--on-lime); box-shadow: 0 10px 40px -12px rgba(198, 242, 78, .6), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.btn-lime:hover { background: #D4F86E; box-shadow: 0 14px 50px -10px rgba(198, 242, 78, .75), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.btn-ghost { border: 1px solid var(--border-2); background: rgba(255, 255, 255, .03); }
+.btn-ghost:hover { border-color: rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .06); }
+.btn-sm { height: 42px; padding: 0 18px; font-size: 14px; border-radius: 13px; }
+
+/* ---------- Navegação ---------- */
+.nav {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 50;
+  width: min(1200px, 100% - 24px); height: 64px; padding: 0 10px 0 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  border-radius: 20px; border: 1px solid transparent; transition: background .35s, border-color .35s, backdrop-filter .35s;
+}
+.nav.scrolled { background: rgba(13, 15, 19, .72); border-color: var(--border); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); }
+.logo { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 23px; letter-spacing: -.04em; }
+.logo svg { width: 30px; height: 30px; }
+.logo .draw { stroke-dasharray: 100; stroke-dashoffset: 100; animation: draw 1.1s var(--ease) .3s forwards; }
+.logo .draw-2 { animation-delay: .9s; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.nav-links { display: flex; gap: 4px; }
+.nav-links a { padding: 10px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; color: var(--muted); transition: color .2s, background .2s; }
+.nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+.nav-cta { display: flex; gap: 8px; }
+@media (max-width: 860px) { .nav-links { display: none; } }
+@media (max-width: 480px) { .nav-cta .btn-ghost { display: none; } }
+
+/* ---------- Hero ---------- */
+.hero { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 120px 0 60px; overflow: hidden; }
+.hero::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(800px 520px at 78% 45%, rgba(198, 242, 78, .11), transparent 60%),
+    radial-gradient(600px 400px at 10% 0%, rgba(91, 228, 155, .06), transparent 60%);
+}
+.hero-grid-bg {
+  position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+}
+.hero .wrap { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; border-radius: 99px;
+  border: 1px solid var(--border-2); background: rgba(255, 255, 255, .03); font-size: 13px; font-weight: 500; color: var(--muted);
+}
+.eyebrow b { background: var(--lime); color: var(--on-lime); font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; letter-spacing: .02em; }
+.hero h1 {
+  font-family: var(--display); font-weight: 700; letter-spacing: -.045em; line-height: .98;
+  font-size: clamp(46px, 5.6vw, 80px); margin: 26px 0 24px;
+}
+.hero h1 .line { display: block; overflow: hidden; padding-bottom: .06em; }
+.hero h1 .line > span { display: inline-block; transform: translateY(110%); animation: rise 1s var(--ease) forwards; }
+.hero h1 .line:nth-child(2) > span { animation-delay: .12s; }
+.hero h1 .hl { color: var(--lime); }
+@keyframes rise { to { transform: none; } }
+.hero p.lead { font-size: clamp(16px, 1.5vw, 19px); line-height: 1.6; color: var(--muted); max-width: 520px; }
+.hero p.lead strong { color: var(--text); font-weight: 600; }
+.hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 34px; }
+.hero-note { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 26px; font-size: 13px; color: var(--faint); }
+.hero-note span { display: inline-flex; align-items: center; gap: 7px; }
+.hero-note svg { width: 15px; height: 15px; color: var(--lime); }
+.fade-in { opacity: 0; transform: translateY(16px); animation: fadeIn .9s var(--ease) forwards; }
+@keyframes fadeIn { to { opacity: 1; transform: none; } }
+
+.stage { position: relative; height: min(720px, 82vh); min-height: 520px; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s var(--ease) .2s; }
+.stage.ready canvas { opacity: 1; }
+.stage-glow { position: absolute; left: 50%; bottom: 6%; width: 60%; height: 60px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(198, 242, 78, .28), transparent 70%); filter: blur(18px); }
+.float-chip {
+  position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px 10px 10px; border-radius: 16px; font-size: 13px; font-weight: 600;
+  background: rgba(20, 22, 28, .78); border: 1px solid var(--border-2); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .8); opacity: 0; animation: chipIn .8s var(--ease) forwards, bob 6s ease-in-out infinite;
+}
+.float-chip small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+.float-chip .ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.float-chip .ic svg { width: 17px; height: 17px; }
+.chip-a { top: 20%; left: -4%; animation-delay: 1.4s, 1.4s; }
+.chip-b { bottom: 20%; right: -1%; animation-delay: 1.8s, 2.6s; }
+.chip-c { top: 8%; right: 6%; animation-delay: 2.2s, 3.4s; }
+@keyframes chipIn { from { opacity: 0; transform: translateY(14px) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+.no-3d .fallback { display: grid; }
+.fallback { display: none; position: absolute; inset: 0; place-items: center; }
+.fallback svg { width: 46%; max-width: 260px; filter: drop-shadow(0 20px 60px rgba(198, 242, 78, .35)); }
+
+@media (max-width: 960px) {
+  .hero { padding-top: 110px; min-height: auto; }
+  .hero .wrap { grid-template-columns: 1fr; gap: 10px; }
+  .stage { height: 560px; min-height: 0; }
+  .chip-a { left: 0; } .chip-b { right: 0; }
+}
+@media (max-width: 480px) {
+  .stage { height: 500px; }
+  .chip-c { display: none; }
+  .hero-ctas .btn { flex: 1; }
+}
+
+/* ---------- Faixa ---------- */
+.marquee { border-block: 1px solid var(--border); padding: 22px 0; overflow: hidden; background: var(--bg-2); }
+.marquee-track { display: flex; gap: 44px; width: max-content; animation: marquee 38s linear infinite; }
+.marquee-item { display: flex; align-items: center; gap: 12px; font-family: var(--display); font-size: 22px; font-weight: 600; color: var(--muted); white-space: nowrap; letter-spacing: -.02em; }
+.marquee-item i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-style: normal; }
+.marquee-item i svg { width: 15px; height: 15px; }
+.mi-pay i { background: var(--lime-dim); color: var(--lime); }
+.mi-in i { background: rgba(91, 228, 155, .12); color: var(--green); }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* ---------- Seções ---------- */
+section { position: relative; }
+.section { padding: 140px 0; }
+.kicker { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--lime); }
+.h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.04em; line-height: 1.02; font-size: clamp(36px, 5.2vw, 68px); margin-top: 18px; }
+.h2 .dim { color: var(--faint); }
+.sub { font-size: 18px; line-height: 1.6; color: var(--muted); max-width: 560px; margin-top: 20px; }
+.head { margin-bottom: 64px; }
+@media (max-width: 700px) { .section { padding: 96px 0; } .head { margin-bottom: 44px; } }
+
+/* revelar ao rolar */
+.reveal { opacity: 0; transform: translateY(40px); filter: blur(8px); transition: opacity 1s var(--ease), transform 1s var(--ease), filter 1s var(--ease); }
+.reveal.in { opacity: 1; transform: none; filter: none; }
+.reveal[data-d="1"] { transition-delay: .08s; } .reveal[data-d="2"] { transition-delay: .16s; }
+.reveal[data-d="3"] { transition-delay: .24s; } .reveal[data-d="4"] { transition-delay: .32s; }
+
+/* ---------- Bento ---------- */
+.bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.tile {
+  position: relative; overflow: hidden; border-radius: var(--radius); padding: 30px;
+  background: var(--card); border: 1px solid var(--border); min-height: 300px;
+  display: flex; flex-direction: column; gap: 10px; isolation: isolate;
+}
+.tile::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .4s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(198, 242, 78, .09), transparent 60%);
+}
+.tile:hover::before { opacity: 1; }
+.tile h3 { font-family: var(--display); font-size: 24px; font-weight: 600; letter-spacing: -.03em; }
+.tile p { color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 420px; }
+.t-big { grid-column: span 4; }
+.t-sm, .t-md { grid-column: span 2; }
+.tile .demo { margin-top: auto; padding-top: 24px; }
+@media (max-width: 960px) { .t-big, .t-md:last-child { grid-column: span 6; } .t-sm, .t-md { grid-column: span 3; } }
+@media (max-width: 620px) { .t-sm, .t-md, .t-md:last-child { grid-column: span 6; } .tile { padding: 24px; min-height: 0; } }
+
+/* demo: sobra */
+.sobra { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sobra-total { grid-column: span 2; padding: 26px; border-radius: 20px; background: var(--lime); color: var(--on-lime); }
+.sobra-total span { font-size: 14px; font-weight: 600; opacity: .7; }
+.sobra-total strong { display: block; font-family: var(--display); font-size: clamp(36px, 6vw, 72px); white-space: nowrap; letter-spacing: -.05em; line-height: 1; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.mini { padding: 18px; border-radius: 18px; background: var(--card-2); border: 1px solid var(--border); }
+.mini span { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+.mini strong { display: block; font-family: var(--display); font-size: clamp(19px, 4.6vw, 26px); white-space: nowrap; letter-spacing: -.03em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* demo: avisos */
+.alerts { display: flex; flex-direction: column; gap: 8px; }
+.alert-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--border); font-size: 14px; font-weight: 600; }
+.badge { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
+.b-late { background: rgba(255, 122, 89, .14); color: var(--coral); }
+.b-soon { background: rgba(247, 197, 90, .14); color: var(--amber); }
+.b-ok { background: var(--lime-dim); color: var(--lime); }
+
+/* demo: parcelas */
+.inst-top { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 15px; }
+.inst-top b { font-family: var(--display); font-size: 34px; letter-spacing: -.04em; }
+.inst-top b span { color: var(--faint); font-size: 22px; }
+.track { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .06); overflow: hidden; margin-top: 14px; }
+.track > div { height: 100%; width: 0; border-radius: inherit; background: var(--lime); transition: width 1.6s var(--ease) .3s; }
+.in .track > div { width: var(--w); }
+.ticks { display: flex; gap: 4px; margin-top: 14px; }
+.ticks i { flex: 1; height: 22px; border-radius: 5px; background: rgba(255, 255, 255, .06); transition: background .4s; }
+.ticks i.on { background: var(--lime); }
+
+/* demo: categorias */
+.cats { display: flex; flex-direction: column; gap: 14px; }
+.cat-top { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+.cat-top span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.cat .track { margin-top: 0; height: 8px; }
+
+/* demo: pessoas */
+.people { display: flex; align-items: center; }
+.avatar { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 18px; color: var(--on-lime); border: 3px solid var(--card); margin-left: -10px; }
+.avatar:first-child { margin-left: 0; }
+.avatar.more { background: var(--card-2); color: var(--muted); font-size: 14px; }
+.lock-line { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); }
+.lock-line svg { width: 16px; height: 16px; color: var(--lime); }
+
+/* ---------- Como funciona ---------- */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; position: relative; }
+.step { padding: 34px 30px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); }
+.step-num { font-family: var(--display); font-size: 15px; font-weight: 600; color: var(--on-lime); background: var(--lime); width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; }
+.step h3 { font-family: var(--display); font-size: 26px; letter-spacing: -.03em; margin: 26px 0 10px; }
+.step p { color: var(--muted); line-height: 1.6; font-size: 15px; }
+.step-visual { margin-top: 26px; height: 150px; border-radius: 18px; background: var(--card-2); border: 1px solid var(--border); position: relative; overflow: hidden; display: grid; place-items: center; }
+.sv-form { width: 78%; display: flex; flex-direction: column; gap: 8px; }
+.sv-input { height: 34px; border-radius: 10px; border: 1px solid var(--border-2); display: flex; align-items: center; padding: 0 12px; font-size: 13px; color: var(--muted); gap: 8px; }
+.sv-input b { color: var(--text); font-weight: 600; }
+.caret { width: 2px; height: 15px; background: var(--lime); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.sv-check { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); width: 88%; }
+.sv-box { width: 30px; height: 30px; border-radius: 9px; border: 2px solid var(--border-2); display: grid; place-items: center; flex: none; transition: background .3s, border-color .3s; }
+.sv-box svg { width: 16px; height: 16px; color: var(--on-lime); opacity: 0; transform: scale(.3); transition: .35s cubic-bezier(.3, 1.6, .5, 1); }
+.sv-check.done .sv-box { background: var(--lime); border-color: var(--lime); }
+.sv-check.done .sv-box svg { opacity: 1; transform: none; }
+.sv-check span { font-weight: 600; font-size: 14px; white-space: nowrap; transition: opacity .3s; }
+.sv-check.done span { opacity: .45; text-decoration: line-through; }
+.sv-check em { margin-left: auto; font-style: normal; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.sv-bars { display: flex; align-items: flex-end; gap: 10px; height: 96px; }
+.sv-bars i { width: 26px; border-radius: 8px 8px 4px 4px; background: rgba(255, 255, 255, .08); height: 10%; transition: height 1.2s var(--ease); }
+.sv-bars i.l { background: var(--lime); }
+.in .sv-bars i { height: var(--h); }
+@media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
+
+/* ---------- Frase grande ---------- */
+.statement { padding: 160px 0; text-align: center; }
+.statement p { font-family: var(--display); font-weight: 600; letter-spacing: -.04em; line-height: 1.12; font-size: clamp(32px, 5vw, 64px); max-width: 1000px; margin: 0 auto; }
+.statement .w { color: rgba(243, 244, 247, .14); transition: color .4s; }
+.statement .w.on { color: var(--text); }
+.statement .w.lime.on { color: var(--lime); }
+
+/* ---------- FAQ ---------- */
+.faq-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 60px; align-items: start; }
+.faq { display: flex; flex-direction: column; gap: 10px; }
+.faq details { border-radius: 20px; background: var(--card); border: 1px solid var(--border); transition: border-color .3s, background .3s; }
+.faq details[open] { border-color: rgba(198, 242, 78, .3); background: var(--card-2); }
+.faq summary { list-style: none; cursor: pointer; padding: 22px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; font-weight: 600; font-size: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary i { width: 30px; height: 30px; flex: none; border-radius: 10px; background: rgba(255, 255, 255, .05); display: grid; place-items: center; transition: transform .35s var(--ease), background .3s; }
+.faq summary i svg { width: 16px; height: 16px; }
+.faq details[open] summary i { transform: rotate(45deg); background: var(--lime); color: var(--on-lime); }
+.faq details p { padding: 0 24px 22px; color: var(--muted); line-height: 1.65; font-size: 15px; }
+@media (max-width: 900px) { .faq-grid { grid-template-columns: 1fr; gap: 36px; } }
+
+/* ---------- CTA final ---------- */
+.final { padding: 40px 0 120px; }
+.final-card {
+  position: relative; overflow: hidden; border-radius: 36px; padding: clamp(48px, 8vw, 110px) 28px; text-align: center;
+  background: var(--lime); color: var(--on-lime); isolation: isolate;
+}
+.final-card::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: .5;
+  background-image: radial-gradient(rgba(16, 19, 10, .22) 1.2px, transparent 1.2px); background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at center, transparent 30%, #000 80%); -webkit-mask-image: radial-gradient(ellipse at center, transparent 30%, #000 80%);
+}
+.final-card h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.05em; line-height: .95; font-size: clamp(44px, 8vw, 110px); }
+.final-card p { font-size: 18px; margin: 22px auto 36px; max-width: 460px; opacity: .75; line-height: 1.5; }
+.btn-dark { background: var(--on-lime); color: var(--lime); height: 60px; padding: 0 30px; font-size: 16px; border-radius: 18px; }
+.btn-dark:hover { background: #000; }
+.big-check { position: absolute; z-index: -1; width: 340px; height: 340px; opacity: .12; }
+.big-check.l { left: -80px; bottom: -110px; transform: rotate(-12deg); }
+.big-check.r { right: -60px; top: -120px; transform: rotate(14deg); }
+
+/* ---------- Rodapé ---------- */
+footer { border-top: 1px solid var(--border); padding: 40px 0 60px; }
+footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+footer p, footer a { font-size: 14px; color: var(--faint); }
+footer a:hover { color: var(--text); }
+.foot-links { display: flex; gap: 22px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .reveal { opacity: 1; transform: none; filter: none; }
+}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor-glow" aria-hidden="true"></div>
+
+<!-- ============ NAV ============ -->
+<header class="nav" id="nav">
+  <a href="#" class="logo" aria-label="Quitô, início">
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <path class="draw" pathLength="100" d="M33.5 30.5A15 15 0 1 1 37 21" stroke="#F3F4F7" stroke-width="4.2" stroke-linecap="round"/>
+      <path class="draw draw-2" pathLength="100" d="M24 30l6 6 13-15" stroke="#C6F24E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    quitô
+  </a>
+  <nav class="nav-links" aria-label="Seções">
+    <a href="#recursos">Recursos</a>
+    <a href="#como-funciona">Como funciona</a>
+    <a href="#duvidas">Dúvidas</a>
+  </nav>
+  <div class="nav-cta">
+    <a href="app/" class="btn btn-ghost btn-sm">Entrar</a>
+    <a href="app/?modo=cadastro" class="btn btn-lime btn-sm">Criar conta</a>
+  </div>
+</header>
+
+<main>
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="hero-grid-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <div>
+      <span class="eyebrow fade-in" style="animation-delay:.1s"><b>GRÁTIS</b> No celular e no computador</span>
+      <h1>
+        <span class="line"><span>Dinheiro no controle.</span></span>
+        <span class="line"><span class="hl">Contas em dia.</span></span>
+      </h1>
+      <p class="lead fade-in" style="animation-delay:.45s">O Quitô junta seus <strong>ganhos e gastos</strong> num lugar só, mostra <strong>quanto vai sobrar</strong> no mês e te avisa antes de cada conta vencer. Pagou? Marca. Quitô.</p>
+      <div class="hero-ctas fade-in" style="animation-delay:.6s">
+        <a href="app/?modo=cadastro" class="btn btn-lime">Criar minha conta
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a href="#como-funciona" class="btn btn-ghost">Ver como funciona</a>
+      </div>
+      <div class="hero-note fade-in" style="animation-delay:.75s">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg>Sem cartão de crédito</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg>Sem senha de banco</span>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="stage-glow" aria-hidden="true"></div>
+      <canvas id="scene" aria-label="Celular em 3D mostrando o app Quitô com as contas do mês sendo marcadas como pagas" role="img"></canvas>
+      <div class="fallback" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none"><path d="M33.5 30.5A15 15 0 1 1 37 21" stroke="#F3F4F7" stroke-width="4" stroke-linecap="round"/><path d="M24 30l6 6 13-15" stroke="#C6F24E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="float-chip chip-a">
+        <span class="ic" style="background:var(--lime);color:var(--on-lime)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></span>
+        <span>Internet paga<small>R$ 119,90 · agora</small></span>
+      </div>
+      <div class="float-chip chip-b">
+        <span class="ic" style="background:rgba(247,197,90,.16);color:var(--amber)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <span>Luz vence em 2 dias<small>R$ 186,40</small></span>
+      </div>
+      <div class="float-chip chip-c">
+        <span class="ic" style="background:rgba(91,228,155,.14);color:var(--green)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>
+        <span>Salário caiu<small>+ R$ 3.800,00</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAIXA ============ -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track" id="marquee"></div>
+</div>
+
+<!-- ============ RECURSOS ============ -->
+<section class="section" id="recursos">
+  <div class="wrap">
+    <div class="head">
+      <div class="kicker reveal">Recursos</div>
+      <h2 class="h2 reveal" data-d="1">Tudo o que importa no seu mês.<br><span class="dim">Nada que complique.</span></h2>
+    </div>
+
+    <div class="bento">
+      <article class="tile t-big reveal">
+        <h3>Quanto sobra, na hora</h3>
+        <p>Entra salário, freela, extra. Sai aluguel, cartão, parcela. O Quitô faz a conta e mostra o que vai sobrar no fim do mês e o que já está em caixa.</p>
+        <div class="demo sobra">
+          <div class="sobra-total"><span>Sobra prevista em dezembro</span><strong data-count="1626.75">R$ 0,00</strong></div>
+          <div class="mini"><span><i class="dot" style="background:var(--green)"></i>Entra</span><strong data-count="4877.95">R$ 0,00</strong></div>
+          <div class="mini"><span><i class="dot" style="background:var(--coral)"></i>Sai</span><strong data-count="3251.20">R$ 0,00</strong></div>
+        </div>
+      </article>
+
+      <article class="tile t-sm reveal" data-d="1">
+        <h3>Avisos antes de vencer</h3>
+        <p>Atrasada, vence hoje, vence em 3 dias. Você vê antes de esquecer.</p>
+        <div class="demo alerts">
+          <div class="alert-row">Cartão <span class="badge b-late">Atrasada 1 dia</span></div>
+          <div class="alert-row">Academia <span class="badge b-soon">Vence hoje</span></div>
+          <div class="alert-row">Aluguel <span class="badge b-ok">Pago</span></div>
+        </div>
+      </article>
+
+      <article class="tile t-sm reveal" data-d="2">
+        <h3>Parcelas sem susto</h3>
+        <p>Cadastre uma vez. Ele sabe em qual parcela você está e quantas faltam.</p>
+        <div class="demo">
+          <div class="inst-top"><span>Parcela do carro</span><b>6<span>/48</span></b></div>
+          <div class="ticks" id="ticks"></div>
+        </div>
+      </article>
+
+      <article class="tile t-md reveal">
+        <h3>Pra onde vai o dinheiro</h3>
+        <p>Cada gasto numa categoria. Num olhar você descobre onde dá pra apertar.</p>
+        <div class="demo cats">
+          <div class="cat"><div class="cat-top"><span>Transporte</span><span>R$ 1.200,00</span></div><div class="track"><div style="--w:100%;background:#C6F24E"></div></div></div>
+          <div class="cat"><div class="cat-top"><span>Moradia</span><span>R$ 950,00</span></div><div class="track"><div style="--w:79%;background:#9BD8FF"></div></div></div>
+          <div class="cat"><div class="cat-top"><span>Cartão</span><span>R$ 640,00</span></div><div class="track"><div style="--w:53%;background:#FF9F7F"></div></div></div>
+          <div class="cat"><div class="cat-top"><span>Luz, água, net</span><span>R$ 306,30</span></div><div class="track"><div style="--w:26%;background:#F7C55A"></div></div></div>
+        </div>
+      </article>
+
+      <article class="tile t-md reveal" data-d="1">
+        <h3>Cada um com a sua conta</h3>
+        <p>Você, sua namorada, seu pai: cada pessoa cria a própria conta e só vê os próprios números. Abre no celular e no PC, sempre sincronizado.</p>
+        <div class="demo">
+          <div class="people">
+            <span class="avatar" style="background:#C6F24E">V</span>
+            <span class="avatar" style="background:#FF9F7F">N</span>
+            <span class="avatar" style="background:#9BD8FF">P</span>
+            <span class="avatar more">+</span>
+          </div>
+          <div class="lock-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Seus dados ficam só com você</div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FRASE ============ -->
+<section class="statement" aria-label="Manifesto">
+  <div class="wrap">
+    <p id="statement">Chega de descobrir no dia 30 que o dinheiro acabou no dia 15. Com o Quitô você sabe hoje quanto entra, quanto sai e quanto sobra.</p>
+  </div>
+</section>
+
+<!-- ============ COMO FUNCIONA ============ -->
+<section class="section" id="como-funciona" style="padding-top:40px">
+  <div class="wrap">
+    <div class="head">
+      <div class="kicker reveal">Como funciona</div>
+      <h2 class="h2 reveal" data-d="1">Três passos.<br><span class="dim">Um minuto por dia.</span></h2>
+    </div>
+    <div class="steps">
+      <article class="step reveal">
+        <span class="step-num">01</span>
+        <h3>Cadastre</h3>
+        <p>O que entra e o que sai: salário, contas fixas, parcelas. Uma vez só, e o Quitô repete todo mês.</p>
+        <div class="step-visual">
+          <div class="sv-form">
+            <div class="sv-input">Nome <b id="typeText"></b><i class="caret"></i></div>
+            <div class="sv-input">Valor <b>R$ 119,90</b></div>
+            <div class="sv-input">Repete <b>Todo mês · dia 15</b></div>
+          </div>
+        </div>
+      </article>
+      <article class="step reveal" data-d="1">
+        <span class="step-num">02</span>
+        <h3>Marque</h3>
+        <p>Pagou a conta? Um toque no check e ela sai das pendências. Recebeu? Mesma coisa.</p>
+        <div class="step-visual">
+          <div class="sv-check" id="svCheck">
+            <span class="sv-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></span>
+            <span>Conta de luz</span><em>R$ 186,40</em>
+          </div>
+        </div>
+      </article>
+      <article class="step reveal" data-d="2">
+        <span class="step-num">03</span>
+        <h3>Acompanhe</h3>
+        <p>Saldo previsto, quanto já está em caixa e pra onde vai cada real, mês a mês.</p>
+        <div class="step-visual">
+          <div class="sv-bars">
+            <i style="--h:44%"></i><i style="--h:62%"></i><i style="--h:38%"></i><i style="--h:70%"></i><i style="--h:55%"></i><i class="l" style="--h:92%"></i>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DÚVIDAS ============ -->
+<section class="section" id="duvidas">
+  <div class="wrap faq-grid">
+    <div>
+      <div class="kicker reveal">Dúvidas</div>
+      <h2 class="h2 reveal" data-d="1">Perguntas<br><span class="dim">frequentes.</span></h2>
+    </div>
+    <div class="faq reveal" data-d="2">
+      <details open>
+        <summary>O Quitô é grátis? <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i></summary>
+        <p>Sim. Você cria sua conta e usa tudo, sem cartão de crédito.</p>
+      </details>
+      <details>
+        <summary>Preciso conectar minha conta do banco? <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i></summary>
+        <p>Não. Você lança seus ganhos e gastos e o Quitô cuida do resto. Ele nunca pede senha de banco.</p>
+      </details>
+      <details>
+        <summary>Outras pessoas veem meus dados? <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i></summary>
+        <p>Não. Cada pessoa tem o próprio login e só enxerga os próprios lançamentos. Sua namorada pode ter a conta dela, e uma não vê a outra.</p>
+      </details>
+      <details>
+        <summary>Funciona no celular? <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i></summary>
+        <p>Funciona. É só abrir no navegador. Você também pode adicionar o Quitô à tela inicial, e ele abre como um app.</p>
+      </details>
+      <details>
+        <summary>Dá pra controlar contas parceladas? <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i></summary>
+        <p>Dá. Informe o número de parcelas e o mês da primeira. O Quitô mostra em qual você está (tipo 6/48) e para de cobrar quando acabar.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA FINAL ============ -->
+<section class="final">
+  <div class="wrap">
+    <div class="final-card reveal">
+      <svg class="big-check l" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M10 25l9 9 20-22" stroke="#10130A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="big-check r" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M33.5 30.5A15 15 0 1 1 37 21" stroke="#10130A" stroke-width="3" stroke-linecap="round"/></svg>
+      <h2>Bora deixar<br>tudo quitado?</h2>
+      <p>Crie sua conta em menos de um minuto e veja hoje quanto vai sobrar no fim do mês.</p>
+      <a href="app/?modo=cadastro" class="btn btn-dark">Criar minha conta grátis
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="#" class="logo" aria-label="Quitô, voltar ao topo">
+      <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M33.5 30.5A15 15 0 1 1 37 21" stroke="#F3F4F7" stroke-width="4.2" stroke-linecap="round"/><path d="M24 30l6 6 13-15" stroke="#C6F24E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      quitô
+    </a>
+    <div class="foot-links">
+      <a href="#recursos">Recursos</a>
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#duvidas">Dúvidas</a>
+      <a href="app/">Entrar</a>
+    </div>
+    <p>© <span id="year">2026</span> Quitô · feito por [SEU NOME]</p>
+  </div>
+</footer>
+
+<!-- ============ INTERAÇÕES (sem 3D) ============ -->
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  // Nav ao rolar
+  const nav = document.getElementById('nav');
+  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 20);
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Brilho seguindo o mouse
+  const glow = document.querySelector('.cursor-glow');
+  if (matchMedia('(pointer: fine)').matches) {
+    addEventListener('pointermove', (e) => { glow.style.left = e.clientX + 'px'; glow.style.top = e.clientY + 'px'; }, { passive: true });
+    document.querySelectorAll('.tile').forEach((t) => t.addEventListener('pointermove', (e) => {
+      const r = t.getBoundingClientRect();
+      t.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      t.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    }));
+  } else glow.remove();
+
+  // Faixa
+  const pay = ['Aluguel', 'Luz', 'Internet', 'Parcela do carro', 'Cartão', 'Academia', 'Streaming', 'Condomínio', 'Celular'];
+  const inc = ['Salário', 'Freela', '13º'];
+  const chk = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg>';
+  const up = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+  const items = [];
+  pay.forEach((p, i) => { items.push(`<span class="marquee-item mi-pay"><i>${chk}</i>${p}</span>`); if (i % 3 === 2) items.push(`<span class="marquee-item mi-in"><i>${up}</i>${inc[(i / 3) | 0]}</span>`); });
+  const mq = document.getElementById('marquee');
+  mq.innerHTML = items.join('') + items.join('');
+
+  // Parcelas
+  const ticks = document.getElementById('ticks');
+  ticks.innerHTML = Array.from({ length: 16 }, () => '<i></i>').join('');
+
+  // Contadores
+  function countUp(el) {
+    const end = parseFloat(el.dataset.count); const dur = reduce ? 0 : 1600; const t0 = performance.now();
+    const step = (t) => { const p = dur ? Math.min(1, (t - t0) / dur) : 1; const e = 1 - Math.pow(1 - p, 4); el.textContent = fmt(end * e); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  // Digitação
+  const typeEl = document.getElementById('typeText');
+  let typing = false;
+  function typeLoop() {
+    if (typing) return; typing = true;
+    const word = 'Internet'; let i = 0;
+    const tick = () => {
+      typeEl.textContent = word.slice(0, i);
+      if (i++ <= word.length) setTimeout(tick, 110);
+      else setTimeout(() => { i = 0; tick(); }, 2200);
+    };
+    tick();
+  }
+
+  // Revelar ao rolar
+  const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    const el = en.target;
+    el.classList.add('in');
+    el.querySelectorAll('[data-count]').forEach(countUp);
+    if (el.querySelector('#ticks')) [...ticks.children].forEach((t, i) => i < 6 && setTimeout(() => t.classList.add('on'), 300 + i * 140));
+    if (el.querySelector('#typeText')) typeLoop();
+    if (el.querySelector('#svCheck')) { const c = el.querySelector('#svCheck'); setInterval(() => c.classList.toggle('done'), 1800); setTimeout(() => c.classList.add('done'), 700); }
+    io.unobserve(el);
+  }), { threshold: 0.18, rootMargin: '0px 0px -6% 0px' });
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  // Frase que acende palavra por palavra
+  const st = document.getElementById('statement');
+  const limeWords = ['entra,', 'sai', 'sobra.'];
+  st.innerHTML = st.textContent.trim().split(/\s+/).map((w) => `<span class="w${limeWords.includes(w) ? ' lime' : ''}">${w}</span>`).join(' ');
+  const words = [...st.querySelectorAll('.w')];
+  const lightUp = () => {
+    const r = st.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, (innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35)));
+    const n = Math.round(p * words.length);
+    words.forEach((w, i) => w.classList.toggle('on', i < n));
+  };
+  if (reduce) words.forEach((w) => w.classList.add('on'));
+  else { addEventListener('scroll', lightUp, { passive: true }); lightUp(); }
+})();
+</script>
+
+<!-- ============ CENA 3D (Three.js) ============ -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+const stage = document.getElementById('stage');
+const failTimer = setTimeout(() => stage.classList.add('no-3d'), 6000);
+
+try {
+  const THREE = await import('three');
+  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  start(THREE, RoundedBoxGeometry, RoomEnvironment);
+  clearTimeout(failTimer);
+} catch (err) {
+  console.warn('3D indisponível:', err);
+  clearTimeout(failTimer);
+  stage.classList.add('no-3d');
+}
+
+function start(THREE, RoundedBoxGeometry, RoomEnvironment) {
+  const canvas = document.getElementById('scene');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  camera.position.set(0, 0, 7.4);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 4, 5); scene.add(key);
+  const rim = new THREE.PointLight(0xC6F24E, 14, 12); rim.position.set(-2.4, 1.2, 1.5); scene.add(rim);
+  const rim2 = new THREE.PointLight(0x7ee8a8, 6, 10); rim2.position.set(2.5, -1.8, 1); scene.add(rim2);
+
+  /* ---------- Tela do app (desenhada num canvas 2D) ---------- */
+  const SW = 640, SH = 1360;
+  const sc = document.createElement('canvas'); sc.width = SW; sc.height = SH;
+  const g = sc.getContext('2d');
+  const tex = new THREE.CanvasTexture(sc);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+  const bills = [
+    { n: 'Aluguel', s: 'Vence dia 5', v: 'R$ 950,00' },
+    { n: 'Parcela do carro', s: 'Vence dia 10 · 6/48', v: 'R$ 1.200,00' },
+    { n: 'Internet', s: 'Vence dia 15', v: 'R$ 119,90' },
+    { n: 'Conta de luz', s: 'Vence dia 20', v: 'R$ 186,40' },
+    { n: 'Streaming', s: 'Vence dia 22', v: 'R$ 55,90' },
+  ];
+  const amounts = [950, 1200, 119.9, 186.4, 55.9];
+  const income = 4877.95, totalOut = 3251.2;
+  const ui = { paid: 0, prog: 0, flash: -1, flashT: 0 };
+  const money = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  function rr(x, y, w, h, r) {
+    g.beginPath();
+    if (g.roundRect) return g.roundRect(x, y, w, h, r);
+    r = Math.min(r, w / 2, h / 2);
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  const DISPLAY = '"Space Grotesk", system-ui, sans-serif';
+  const BODY = 'Inter, system-ui, sans-serif';
+
+  function drawScreen() {
+    g.clearRect(0, 0, SW, SH);
+    g.save(); rr(0, 0, SW, SH, 74); g.clip();
+    g.fillStyle = '#0B0C10'; g.fillRect(0, 0, SW, SH);
+    const grd = g.createRadialGradient(560, 120, 10, 560, 120, 520);
+    grd.addColorStop(0, 'rgba(198,242,78,0.16)'); grd.addColorStop(1, 'rgba(198,242,78,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, SW, SH);
+
+    // ilha da câmera
+    g.fillStyle = '#000'; rr(232, 26, 176, 50, 25); g.fill();
+
+    // topo
+    g.save(); g.translate(52, 118); g.scale(0.95, 0.95);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 4.4;
+    g.strokeStyle = '#F3F4F7'; g.beginPath(); g.arc(22, 24, 15, 0.42, 2 * Math.PI - 0.32); g.stroke();
+    g.strokeStyle = '#C6F24E'; g.beginPath(); g.moveTo(24, 30); g.lineTo(30, 36); g.lineTo(43, 21); g.stroke();
+    g.restore();
+    g.fillStyle = '#F3F4F7'; g.font = `700 40px ${DISPLAY}`; g.textBaseline = 'middle'; g.fillText('quitô', 108, 142);
+    g.fillStyle = 'rgba(255,255,255,0.07)'; rr(418, 116, 174, 52, 26); g.fill();
+    g.fillStyle = '#C9CDD8'; g.font = `600 22px ${BODY}`; g.textAlign = 'center'; g.fillText('Dez 2026', 505, 143); g.textAlign = 'left';
+
+    // card principal
+    const caixa = income - amounts.slice(0, ui.paid).reduce((a, b) => a + b, 0);
+    g.fillStyle = '#C6F24E'; rr(36, 200, 568, 340, 44); g.fill();
+    g.fillStyle = 'rgba(16,19,10,0.65)'; g.font = `600 24px ${BODY}`; g.fillText('Sobra prevista', 76, 254);
+    g.fillStyle = '#10130A'; g.font = `700 80px ${DISPLAY}`; g.fillText('R$ 1.626,75', 70, 330);
+    g.fillStyle = 'rgba(16,19,10,0.09)'; rr(72, 378, 496, 54, 16); g.fill();
+    g.fillStyle = 'rgba(16,19,10,0.75)'; g.font = `600 22px ${BODY}`; g.fillText('Em caixa agora', 92, 406);
+    g.textAlign = 'right'; g.fillStyle = '#10130A'; g.font = `700 24px ${DISPLAY}`; g.fillText(money(caixa), 548, 406); g.textAlign = 'left';
+    g.fillStyle = 'rgba(16,19,10,0.14)'; rr(76, 462, 488, 14, 7); g.fill();
+    g.fillStyle = '#10130A'; rr(76, 462, Math.max(14, 488 * ui.prog), 14, 7); g.fill();
+    g.fillStyle = 'rgba(16,19,10,0.7)'; g.font = `600 21px ${BODY}`; g.fillText(`${ui.paid} de ${bills.length} contas pagas`, 76, 507);
+
+    // lista
+    g.fillStyle = '#F3F4F7'; g.font = `700 30px ${DISPLAY}`; g.fillText('Contas do mês', 52, 600);
+    g.fillStyle = '#8A8FA0'; g.font = `600 21px ${BODY}`; g.textAlign = 'right'; g.fillText(`Sai ${money(totalOut)}`, 588, 602); g.textAlign = 'left';
+    bills.forEach((b, i) => {
+      const y = 640 + i * 128, paid = i < ui.paid;
+      const flash = i === ui.flash ? Math.max(0, 1 - ui.flashT) : 0;
+      g.fillStyle = flash ? `rgba(198,242,78,${0.08 + flash * 0.18})` : '#14161D'; rr(36, y, 568, 112, 30); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 2; g.stroke();
+      if (paid) { g.fillStyle = '#C6F24E'; rr(64, y + 34, 44, 44, 13); g.fill();
+        g.strokeStyle = '#10130A'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(75, y + 57); g.lineTo(83, y + 65); g.lineTo(98, y + 47); g.stroke();
+      } else { g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 3.5; rr(65.5, y + 35.5, 41, 41, 12); g.stroke(); }
+      g.globalAlpha = paid ? 0.45 : 1;
+      g.fillStyle = '#F3F4F7'; g.font = `600 28px ${BODY}`; g.fillText(b.n, 134, y + 44);
+      if (paid) { const w = g.measureText(b.n).width; g.fillRect(134, y + 44, w, 2.5); }
+      g.fillStyle = '#8A8FA0'; g.font = `500 21px ${BODY}`; g.fillText(paid ? 'Pago ✓' : b.s, 134, y + 80);
+      g.fillStyle = '#F3F4F7'; g.font = `700 27px ${DISPLAY}`; g.textAlign = 'right'; g.fillText(b.v, 576, y + 58); g.textAlign = 'left';
+      g.globalAlpha = 1;
+    });
+    // barra inferior
+    g.fillStyle = 'rgba(255,255,255,0.85)'; rr(232, SH - 34, 176, 9, 5); g.fill();
+    g.restore();
+    tex.needsUpdate = true;
+  }
+
+  /* ---------- Celular ---------- */
+  const phone = new THREE.Group();
+  const W = 1.0, H = 2.1, D = 0.11;
+  const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0x15171c, metalness: 0.75, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 });
+  const body = new THREE.Mesh(new RoundedBoxGeometry(W, H, D, 8, 0.16), bodyMat);
+  phone.add(body);
+  const bezel = new THREE.Mesh(new RoundedBoxGeometry(W - 0.035, H - 0.035, 0.01, 6, 0.14), new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: 0.15, clearcoat: 1 }));
+  bezel.position.z = D / 2; phone.add(bezel);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.93, 0.93 * SH / SW), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+  screen.position.z = D / 2 + 0.0065; phone.add(screen);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.93, 0.93 * SH / SW), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, roughness: 0.05, metalness: 0, clearcoat: 1 }));
+  glass.position.z = D / 2 + 0.008; phone.add(glass);
+  const btnMat = new THREE.MeshStandardMaterial({ color: 0x23262d, metalness: 0.8, roughness: 0.3 });
+  [[0.42, 0.22], [0.2, 0.14], [0.02, 0.14]].forEach(([y, h], i) => {
+    const b = new THREE.Mesh(new RoundedBoxGeometry(0.03, h, 0.05, 3, 0.012), btnMat);
+    b.position.set(i === 0 ? W / 2 + 0.008 : -W / 2 - 0.008, y, 0); phone.add(b);
+  });
+  // câmeras atrás
+  const camBump = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.36, 0.04, 4, 0.08), bodyMat);
+  camBump.position.set(-0.24, 0.78, -D / 2 - 0.01); phone.add(camBump);
+  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.05, clearcoat: 1, metalness: 0.2 });
+  [[-0.31, 0.86], [-0.17, 0.7]].forEach(([x, y]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 32), lensMat); l.rotation.x = Math.PI / 2; l.position.set(x, y, -D / 2 - 0.035); phone.add(l); });
+  scene.add(phone);
+
+  /* ---------- Moedas com check ---------- */
+  const coinMat = new THREE.MeshPhysicalMaterial({ color: 0xC6F24E, metalness: 0.35, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 });
+  const markMat = new THREE.MeshStandardMaterial({ color: 0x10130A, roughness: 0.4 });
+  function makeCoin() {
+    const grp = new THREE.Group();
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 64), coinMat); c.rotation.x = Math.PI / 2; grp.add(c);
+    const rimT = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.018, 12, 64), coinMat); rimT.position.z = 0.04; grp.add(rimT);
+    const path = new THREE.CurvePath();
+    path.add(new THREE.LineCurve3(new THREE.Vector3(-0.12, 0.0, 0), new THREE.Vector3(-0.035, -0.085, 0)));
+    path.add(new THREE.LineCurve3(new THREE.Vector3(-0.035, -0.085, 0), new THREE.Vector3(0.13, 0.095, 0)));
+    [0.042, -0.042].forEach((z) => {
+      const m = new THREE.Mesh(new THREE.TubeGeometry(path, 32, 0.026, 10, false), markMat); m.position.z = z; if (z < 0) m.rotation.y = Math.PI; grp.add(m);
+      [new THREE.Vector3(-0.12, 0, 0), new THREE.Vector3(0.13, 0.095, 0), new THREE.Vector3(-0.035, -0.085, 0)].forEach((p) => {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 12), markMat); cap.position.copy(p); cap.position.z = 0; m.add(cap);
+      });
+    });
+    return grp;
+  }
+  const coins = [
+    { p: [-1.25, 0.55, -0.3], s: 0.85, sp: 0.7 },
+    { p: [1.2, -0.75, 0.3], s: 0.72, sp: -0.9 },
+    { p: [0.95, 1.2, -0.9], s: 0.5, sp: 1.1 },
+    { p: [-1.05, -1.15, 0.1], s: 0.45, sp: -1.2 },
+  ].map((o) => { const c = makeCoin(); c.position.set(...o.p); c.scale.setScalar(o.s); c.userData = { ...o, base: o.p[1] }; scene.add(c); return c; });
+
+
+  /* ---------- Tamanho / interação ---------- */
+  let visible = true;
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.position.z = camera.aspect < 0.8 ? 7.2 : camera.aspect < 1 ? 6.6 : 6.0;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage); resize();
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(stage);
+
+  const mouse = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
+  addEventListener('pointermove', (e) => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+
+  // drag para girar o celular
+  let drag = null, spin = 0, spinV = 0;
+  canvas.addEventListener('pointerdown', (e) => { drag = e.clientX; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => { if (drag !== null) { spinV = (e.clientX - drag) * 0.012; spin += spinV; drag = e.clientX; } });
+  ['pointerup', 'pointercancel'].forEach((ev) => canvas.addEventListener(ev, () => { drag = null; }));
+  canvas.style.cursor = 'grab'; canvas.style.touchAction = 'pan-y';
+
+  /* ---------- Animação das contas ---------- */
+  let lastTick = 0;
+  function stepBills(t) {
+    if (t - lastTick < (ui.paid >= bills.length ? 2600 : 1300)) return false;
+    lastTick = t;
+    if (ui.paid >= bills.length) { ui.paid = 0; ui.flash = -1; }
+    else { ui.flash = ui.paid; ui.flashT = 0; ui.paid++; }
+    return true;
+  }
+
+  const clock = new THREE.Clock();
+  let dirty = true;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!visible) return;
+    const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+
+    if (!reduce && stepBills(now)) dirty = true;
+    const target = ui.paid / bills.length;
+    if (Math.abs(ui.prog - target) > 0.002) { ui.prog += (target - ui.prog) * Math.min(1, dt * 6); dirty = true; }
+    if (ui.flash >= 0 && ui.flashT < 1) { ui.flashT += dt * 1.6; dirty = true; }
+    if (dirty) { drawScreen(); dirty = false; }
+
+    const sp = Math.min(1, scrollY / (innerHeight * 0.9));
+    cur.x += (mouse.x - cur.x) * 0.05; cur.y += (mouse.y - cur.y) * 0.05;
+    if (drag === null) { spinV *= 0.94; spin += spinV; spin *= 0.97; }
+    const bob = reduce ? 0 : Math.sin(t * 0.9) * 0.07;
+    phone.position.y = bob - sp * 0.6;
+    phone.rotation.y = -0.38 + cur.x * 0.32 + sp * 1.1 + spin + (reduce ? 0 : Math.sin(t * 0.45) * 0.08);
+    phone.rotation.x = 0.06 + cur.y * 0.14 - sp * 0.25;
+    phone.rotation.z = 0.05 + (reduce ? 0 : Math.sin(t * 0.6) * 0.02);
+
+    coins.forEach((c, i) => {
+      const u = c.userData;
+      c.position.y = u.base + (reduce ? 0 : Math.sin(t * 0.8 + i * 2) * 0.12) + sp * (0.4 + i * 0.3);
+      c.rotation.y += reduce ? 0 : dt * u.sp;
+      c.rotation.x = 0.25 + cur.y * 0.2;
+      c.position.x = u.p[0] + cur.x * 0.12 * (i + 1) * 0.6;
+    });
+
+    renderer.render(scene, camera);
+  }
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+    drawScreen();
+    requestAnimationFrame(frame);
+    stage.classList.add('ready');
+  });
+}
+</script>
+</body>
+</html>
